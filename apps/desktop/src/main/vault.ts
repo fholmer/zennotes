@@ -298,6 +298,16 @@ export interface PersistedConfig {
 
 export const DEFAULT_QUICK_CAPTURE_HOTKEY = 'CommandOrControl+Shift+Space'
 
+/** Resolve the persisted quick-capture accelerator.
+ *
+ *  The two falsy-looking cases mean different things and must not be
+ *  collapsed: a missing field is a config written before the hotkey existed
+ *  ("never configured" -> default), while an empty string is an explicit
+ *  Disable from Settings ("configured to nothing" -> stays off). */
+export function normalizeQuickCaptureHotkey(raw: unknown): string {
+  return typeof raw === 'string' ? raw.trim() : DEFAULT_QUICK_CAPTURE_HOTKEY
+}
+
 const DEFAULT_CONFIG: PersistedConfig = {
   workspaceMode: 'local',
   vaultRoot: null,
@@ -423,10 +433,7 @@ function normalizePersistedConfig(value: unknown): PersistedConfig {
       localVaultsByRoot.set(entry.root, entry)
     }
   }
-  const quickCaptureHotkey =
-    typeof candidate.quickCaptureHotkey === 'string'
-      ? candidate.quickCaptureHotkey.trim()
-      : DEFAULT_QUICK_CAPTURE_HOTKEY
+  const quickCaptureHotkey = normalizeQuickCaptureHotkey(candidate.quickCaptureHotkey)
   const quickCapturePinned = candidate.quickCapturePinned === true
   return {
     workspaceMode: candidate.workspaceMode === 'remote' ? 'remote' : 'local',

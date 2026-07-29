@@ -16,7 +16,13 @@ vi.mock('electron', () => ({
   }
 }))
 
-import { loadConfig, saveConfig, updateConfig } from './vault'
+import {
+  DEFAULT_QUICK_CAPTURE_HOTKEY,
+  loadConfig,
+  normalizeQuickCaptureHotkey,
+  saveConfig,
+  updateConfig
+} from './vault'
 
 const tempDirs: string[] = []
 const configFile = (): string => path.join(userDataDir, 'zennotes.config.json')
@@ -253,5 +259,54 @@ describe('config persistence', () => {
     // to fix it manually.
     const raw = await readFile(configFile(), 'utf8')
     expect(raw).toBe('corrupt')
+  })
+})
+
+describe('quick capture hotkey', () => {
+  it('keeps an explicit Disable distinct from an unconfigured hotkey', () => {
+    // The bug this guards: treating `''` as falsy and substituting the
+    // default, which re-bound CommandOrControl+Shift+Space on every launch
+    // while Settings still read `''` and displayed "Disabled".
+    expect(normalizeQuickCaptureHotkey('')).toBe('')
+    expect(normalizeQuickCaptureHotkey('   ')).toBe('')
+
+    // A config written before the setting existed has no field at all — that
+    // one legitimately gets the default.
+    expect(normalizeQuickCaptureHotkey(undefined)).toBe(DEFAULT_QUICK_CAPTURE_HOTKEY)
+    expect(normalizeQuickCaptureHotkey(null)).toBe(DEFAULT_QUICK_CAPTURE_HOTKEY)
+
+    expect(normalizeQuickCaptureHotkey('  Alt+Space  ')).toBe('Alt+Space')
+  })
+
+  it('leaves the hotkey disabled across a restart', async () => {
+    // Settings' Disable button persists an empty string; loading that config
+    // on the next launch must not resurrect the default.
+    await saveConfig({
+      workspaceMode: 'local',
+      vaultRoot: VAULT_A,
+      localVaults: [],
+      remoteWorkspace: null,
+      remoteWorkspaceProfileId: null,
+      remoteWorkspaceProfiles: [],
+      windowState: null,
+      zoomFactor: 1,
+      quickCaptureHotkey: '',
+      quickCapturePinned: false
+    })
+
+    const cfg = await loadConfig()
+    expect(cfg.quickCaptureHotkey).toBe('')
+  })
+
+  it('defaults the hotkey for a config saved before the setting existed', async () => {
+    // Hand-write a pre-1.2.0 config: no quickCaptureHotkey key at all.
+    await writeFile(
+      configFile(),
+      JSON.stringify({ workspaceMode: 'local', vaultRoot: VAULT_A, localVaults: [] }),
+      'utf8'
+    )
+
+    const cfg = await loadConfig()
+    expect(cfg.quickCaptureHotkey).toBe(DEFAULT_QUICK_CAPTURE_HOTKEY)
   })
 })

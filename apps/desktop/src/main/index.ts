@@ -50,7 +50,6 @@ import {
   createExcalidraw,
   convertObsidianExcalidraw,
   deleteAsset,
-  DEFAULT_QUICK_CAPTURE_HOTKEY,
   deleteFolder,
   deleteNote,
   duplicateAsset,
@@ -3823,7 +3822,11 @@ app.whenReady().then(async () => {
 
   try {
     const cfg = await loadConfig()
-    const desired = cfg.quickCaptureHotkey || DEFAULT_QUICK_CAPTURE_HOTKEY
+    // No `|| DEFAULT_QUICK_CAPTURE_HOTKEY` here: an empty string is Settings'
+    // Disable, and falling back would re-bind the default on every launch while
+    // the UI kept reading `''` and showing "Disabled". loadConfig() already
+    // substitutes the default for a config that predates the setting.
+    const desired = cfg.quickCaptureHotkey
     const result = registerQuickCaptureHotkey(desired)
     if (!result.ok) console.warn(result.error ?? `Failed to bind ${desired}`)
   } catch (err) {
